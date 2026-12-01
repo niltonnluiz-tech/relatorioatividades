@@ -29,6 +29,7 @@ const USERS_STORAGE_KEY = 'CAMP_USERS_V1';
 const BRANDING_SETTINGS_STORAGE_KEY = 'CAMP_BRANDING_SETTINGS_V1';
 const NOTIFICATIONS_STORAGE_KEY = 'CAMP_NOTIFICATION_CAMPAIGNS_V1';
 const USER_ACTIVITY_TEMPLATES_STORAGE_KEY = 'CAMP_USER_ACTIVITY_TEMPLATES_V1';
+const DELETED_USERS_STORAGE_KEY = 'CAMP_DELETED_USER_IDS_V1';
 
 function safeSetLocalStorage(key: string, value: string) {
   if (typeof localStorage === 'undefined') return;
@@ -176,9 +177,11 @@ class SqlDatabaseService {
       this.persistUsers();
     }
 
-    // Ensure all 15 official institution users exist in local storage
+    // Ensure all 15 official institution users exist in local storage, UNLESS deleted by admin
+    const deletedIds = this.getDeletedUserIds();
     let usersMigrated = false;
     INITIAL_USERS.forEach((initUser) => {
+      if (deletedIds.includes(initUser.id)) return;
       const existingIdx = this.users.findIndex((u) => u.id === initUser.id || (initUser.id === 'user_psico' && u.id === 'user_psico_social'));
       if (existingIdx === -1) {
         this.users.push({ ...initUser });
@@ -356,13 +359,13 @@ class SqlDatabaseService {
           }
         });
 
-        // Sync coordinator avatar & name with this.users
+        // Sync coordinator avatar & name with this.users across all monthly reports
         this.users.forEach((u) => {
           if (!u.departmentId || u.departmentId === 'admin') return;
           const deptKey = u.departmentId as keyof MonthlyReport['departments'];
           if (rep.departments[deptKey]) {
             const d = rep.departments[deptKey];
-            if (!d.coordinatorAvatar || d.coordinatorAvatar.trim() === '') {
+            if (u.avatarUrl && d.coordinatorAvatar !== u.avatarUrl) {
               d.coordinatorAvatar = u.avatarUrl;
               reportsUpdated = true;
             }
@@ -376,17 +379,19 @@ class SqlDatabaseService {
           }
         });
 
-        // Ensure coordenador_administrativo has Nilton Luiz and avatar
+        // Ensure coordenador_administrativo has Nilton Luiz and current admin avatar across all reports
         if (rep.departments.coordenador_administrativo) {
           const cadm = rep.departments.coordenador_administrativo;
+          const adminUser = this.users.find(u => u.id === 'user_admin' || u.email === 'niltonnluiz@gmail.com');
+          const correctAdminAvatar = adminUser?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
           if (!cadm.coordinatorName || cadm.coordinatorName === 'Coordenação Administrativa') {
             cadm.coordinatorName = 'Nilton Luiz';
             cadm.coordinatorEmail = 'niltonnluiz@gmail.com';
             cadm.coordinatorTitle = 'Coordenador Administrativo';
-            cadm.coordinatorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
+            cadm.coordinatorAvatar = correctAdminAvatar;
             reportsUpdated = true;
-          } else if (!cadm.coordinatorAvatar || cadm.coordinatorAvatar.trim() === '') {
-            cadm.coordinatorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
+          } else if (cadm.coordinatorAvatar !== correctAdminAvatar) {
+            cadm.coordinatorAvatar = correctAdminAvatar;
             reportsUpdated = true;
           }
         }
@@ -1182,6 +1187,13 @@ class SqlDatabaseService {
     this.users.splice(idx, 1);
     this.persistUsers();
 
+    // Record in deleted users blacklist so init() and pullDataFromSupabase never resurrects this user
+    const deletedIds = this.getDeletedUserIds();
+    if (!deletedIds.includes(userId)) {
+      deletedIds.push(userId);
+      safeSetLocalStorage(DELETED_USERS_STORAGE_KEY, JSON.stringify(deletedIds));
+    }
+
     // Delete user from Supabase if connected
     import('./supabaseClient')
       .then(({ supabaseService }) => {
@@ -1899,6 +1911,16 @@ class SqlDatabaseService {
           })
           .catch(() => {});
       }
+    }
+  }
+
+  public getDeletedUserIds(): string[] {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(DELETED_USERS_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
     }
   }
 

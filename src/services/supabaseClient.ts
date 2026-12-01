@@ -1021,7 +1021,9 @@ class SupabaseService {
         .select('*');
 
       if (!userErr && usersRemote && usersRemote.length > 0) {
+        const deletedIds = sqlDb.getDeletedUserIds ? sqlDb.getDeletedUserIds() : [];
         usersRemote.forEach((ru: any) => {
+          if (deletedIds.includes(ru.id)) return;
           const existing = sqlDb.getUsers().find((u) => u.id === ru.id);
           const isUserAdmin = ru.id === 'user_admin' 
             || existing?.id === 'user_admin'
