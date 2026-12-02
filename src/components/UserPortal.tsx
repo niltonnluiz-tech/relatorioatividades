@@ -1471,34 +1471,236 @@ export const UserPortal: React.FC<Props> = ({
 
       {/* Sub-Bullet Sections se houver (Projetos & Presidência) */}
       {subBulletSections.map((section, sIdx) => (
-        <div key={sIdx} className="bg-white rounded-xl shadow-xs border border-gray-200 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm md:text-base font-bold text-gray-900">{section.title}</h3>
-            <span className="text-xs text-gray-500 font-medium">Sub-bloco de Ações</span>
+        <div key={sIdx} className="bg-white rounded-xl shadow-xs border border-gray-200 p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-gray-100">
+            <div>
+              <h3 className="text-sm md:text-base font-bold text-gray-900 flex items-center gap-2">
+                <span>{section.title} ({section.items.length})</span>
+                <span className="bg-indigo-100 text-indigo-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                  Bloco de Ações
+                </span>
+              </h3>
+              <p className="text-xs text-gray-500">
+                Gerencie os itens deste bloco (adicionar, editar, vincular data ou excluir)
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-2 mb-3">
-            {section.items.map((item, itemIdx) => (
-              <div key={itemIdx} className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 flex-shrink-0" />
-                <input
-                  type="text"
-                  value={item}
-                  disabled={isReadOnly}
-                  onChange={(e) => {
-                    const next = [...subBulletSections];
-                    next[sIdx].items[itemIdx] = e.target.value;
-                    setSubBulletSections(next);
-                  }}
-                  className={`flex-1 text-xs md:text-sm rounded px-2 py-1 ${
-                    isReadOnly
-                      ? 'bg-gray-50 text-gray-700 border-none cursor-default'
-                      : 'text-gray-900 border border-gray-200 bg-white'
-                  }`}
-                />
-              </div>
-            ))}
+          <div className="space-y-2.5 max-h-[400px] overflow-y-auto pr-1">
+            {section.items.map((item, itemIdx) => {
+              const match = item.match(/^\[(\d{2}\/\d{2}\/\d{4})\]\s*(.*)/);
+              const hasDate = Boolean(match);
+              const dateVal = match ? `${match[1].split('/')[2]}-${match[1].split('/')[1]}-${match[1].split('/')[0]}` : '';
+              const textVal = match ? match[2] : item;
+
+              return (
+                <div
+                  key={itemIdx}
+                  className="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-lg bg-gray-50 border border-gray-200 hover:border-gray-300 transition-colors"
+                >
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">
+                      {itemIdx + 1}
+                    </span>
+
+                    {hasDate ? (
+                      <div className="inline-flex items-center gap-1 bg-white px-2 py-1 rounded border border-gray-300 shadow-2xs">
+                        <Calendar className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0" />
+                        <input
+                          type="date"
+                          value={dateVal}
+                          disabled={isReadOnly}
+                          onChange={(e) => {
+                            const next = JSON.parse(JSON.stringify(subBulletSections));
+                            const [yyyy, mm, dd] = e.target.value.split('-');
+                            next[sIdx].items[itemIdx] = e.target.value ? `[${dd}/${mm}/${yyyy}] ${textVal}` : textVal;
+                            setSubBulletSections(next);
+                          }}
+                          className="text-[11px] font-mono font-semibold text-gray-700 bg-transparent focus:outline-none cursor-pointer disabled:cursor-not-allowed"
+                        />
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            title="Remover data"
+                            onClick={() => {
+                              const next = JSON.parse(JSON.stringify(subBulletSections));
+                              next[sIdx].items[itemIdx] = textVal;
+                              setSubBulletSections(next);
+                            }}
+                            className="text-gray-400 hover:text-red-500 font-bold text-xs px-1 cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    ) : !isReadOnly ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = JSON.parse(JSON.stringify(subBulletSections));
+                          const [yyyy, mm, dd] = defaultReportDate.split('-');
+                          next[sIdx].items[itemIdx] = `[${dd}/${mm}/${yyyy}] ${textVal}`;
+                          setSubBulletSections(next);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded border border-dashed border-gray-300 hover:border-indigo-300 transition-colors cursor-pointer"
+                        title="Vincular data"
+                      >
+                        <Calendar className="w-3 h-3" />
+                        <span>+ Data</span>
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={textVal}
+                    disabled={isReadOnly}
+                    onChange={(e) => {
+                      const next = JSON.parse(JSON.stringify(subBulletSections));
+                      const prefix = hasDate ? `[${match[1]}] ` : '';
+                      next[sIdx].items[itemIdx] = `${prefix}${e.target.value}`;
+                      setSubBulletSections(next);
+                    }}
+                    onBlur={() => {
+                      if (!isReadOnly) {
+                        persistChangesToDatabase(
+                          metrics,
+                          subMetrics,
+                          bulletActivities,
+                          subBulletSections,
+                          customNotes,
+                          status,
+                          'Bloco de Ações atualizado e salvo com sucesso!'
+                        );
+                      }
+                    }}
+                    className={`flex-1 px-2 py-1 rounded sm:rounded-none text-xs md:text-sm font-medium ${
+                      isReadOnly
+                        ? 'bg-transparent text-gray-700 cursor-default border-none'
+                        : 'bg-white sm:bg-transparent border sm:border-none border-gray-300 text-gray-900 focus:outline-none focus:ring-1 sm:focus:ring-0 focus:ring-indigo-500'
+                    }`}
+                  />
+
+                  {!isReadOnly && (
+                    <div className="flex items-center gap-1 self-end sm:self-center">
+                      <button
+                        type="button"
+                        title="Salvar na minha lista de atividades mensais"
+                        onClick={async () => {
+                          await sqlDb.addUserActivityTemplate(
+                            currentUser.id,
+                            {
+                              departmentId: activeDeptKey,
+                              type: 'topic',
+                              description: textVal,
+                            },
+                            currentUser
+                          );
+                          setUserTemplates(sqlDb.getUserActivityTemplates(currentUser.id));
+                          setActivitySuccessPopup({
+                            message: 'Atividade cadastrada com sucesso!',
+                            detail: textVal,
+                            subDetail: 'Salva na sua Lista de Atividades Mensais.',
+                          });
+                        }}
+                        className="p-1 text-gray-400 hover:text-indigo-600 rounded transition-colors cursor-pointer"
+                      >
+                        <BookmarkPlus className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Remover item"
+                        onClick={async () => {
+                          const next = JSON.parse(JSON.stringify(subBulletSections));
+                          next[sIdx].items.splice(itemIdx, 1);
+                          setSubBulletSections(next);
+                          await persistChangesToDatabase(
+                            metrics,
+                            subMetrics,
+                            bulletActivities,
+                            next,
+                            customNotes,
+                            status,
+                            'Item removido e salvo com sucesso!'
+                          );
+                        }}
+                        className="p-1 text-gray-400 hover:text-red-600 rounded transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
+
+          {!isReadOnly && (
+            <div className="pt-2 border-t border-gray-100 flex items-center gap-2">
+              <input
+                type="text"
+                id={`new_subbullet_${sIdx}`}
+                placeholder={`Adicionar novo item em ${section.title}...`}
+                onKeyDown={async (e) => {
+                  if (e.key === 'Enter') {
+                    const inputEl = e.currentTarget;
+                    const val = inputEl.value.trim();
+                    if (!val) return;
+                    const next = JSON.parse(JSON.stringify(subBulletSections));
+                    next[sIdx].items.push(`${val};`);
+                    setSubBulletSections(next);
+                    inputEl.value = '';
+                    await persistChangesToDatabase(
+                      metrics,
+                      subMetrics,
+                      bulletActivities,
+                      next,
+                      customNotes,
+                      status,
+                      'Novo item adicionado e salvo com sucesso!'
+                    );
+                    setActivitySuccessPopup({
+                      message: 'Atividade cadastrada com sucesso!',
+                      detail: val,
+                      subDetail: `Setor: ${getSectorName(activeDeptKey)} • ${currentReport.monthName}/${currentReport.year}`,
+                    });
+                  }
+                }}
+                className="flex-1 px-3 py-2 text-xs border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const inputEl = document.getElementById(`new_subbullet_${sIdx}`) as HTMLInputElement;
+                  if (!inputEl) return;
+                  const val = inputEl.value.trim();
+                  if (!val) return;
+                  const next = JSON.parse(JSON.stringify(subBulletSections));
+                  next[sIdx].items.push(`${val};`);
+                  setSubBulletSections(next);
+                  inputEl.value = '';
+                  await persistChangesToDatabase(
+                    metrics,
+                    subMetrics,
+                    bulletActivities,
+                    next,
+                    customNotes,
+                    status,
+                    'Novo item adicionado e salvo com sucesso!'
+                  );
+                  setActivitySuccessPopup({
+                    message: 'Atividade cadastrada com sucesso!',
+                    detail: val,
+                    subDetail: `Setor: ${getSectorName(activeDeptKey)} • ${currentReport.monthName}/${currentReport.year}`,
+                  });
+                }}
+                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg flex items-center gap-1 cursor-pointer shadow-xs whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                Adicionar Item
+              </button>
+            </div>
+          )}
         </div>
       ))}
 
