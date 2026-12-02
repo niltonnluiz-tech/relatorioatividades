@@ -1022,8 +1022,13 @@ class SupabaseService {
 
       if (!userErr && usersRemote && usersRemote.length > 0) {
         const deletedIds = sqlDb.getDeletedUserIds ? sqlDb.getDeletedUserIds() : [];
-        usersRemote.forEach((ru: any) => {
-          if (deletedIds.includes(ru.id)) return;
+        for (const ru of usersRemote) {
+          if (deletedIds.includes(ru.id)) {
+            try {
+              await client.from('users').delete().eq('id', ru.id);
+            } catch {}
+            continue;
+          }
           const existing = sqlDb.getUsers().find((u) => u.id === ru.id);
           const isUserAdmin = ru.id === 'user_admin' 
             || existing?.id === 'user_admin'
@@ -1070,7 +1075,7 @@ class SupabaseService {
               permissions: ru.permissions || {},
             });
           }
-        });
+        }
       }
 
       // Guarantee root administrator (Nilton Luiz) is ALWAYS intact in sqlDb

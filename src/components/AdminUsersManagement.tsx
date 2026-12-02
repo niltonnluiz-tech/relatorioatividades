@@ -328,8 +328,8 @@ export const AdminUsersManagement: React.FC<Props> = ({ currentUser, onRefresh }
 
       {/* Users List Table */}
       <div className="bg-white rounded-2xl shadow-xs border border-gray-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full min-w-[1000px] text-left text-xs border-collapse">
             <thead>
               <tr className="bg-gray-50 text-gray-600 font-bold border-b border-gray-200 uppercase tracking-wider text-[11px]">
                 <th className="p-4">Usuário</th>

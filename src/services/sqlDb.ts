@@ -867,7 +867,8 @@ class SqlDatabaseService {
 
   public getUsers(): User[] {
     this.init();
-    return this.users.map(u => ({ ...u }));
+    const deletedIds = this.getDeletedUserIds();
+    return this.users.filter((u) => !deletedIds.includes(u.id)).map(u => ({ ...u }));
   }
 
   public updateUser(user: User) {
