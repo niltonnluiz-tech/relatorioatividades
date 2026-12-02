@@ -309,6 +309,13 @@ class SqlDatabaseService {
         Object.entries(rep.departments).forEach(([deptKey, deptData]) => {
           if (!deptData) return;
           totalDepts++;
+          if (deptKey === 'projetos' && Array.isArray(deptData.subBulletSections)) {
+            const beforeLen = deptData.subBulletSections.length;
+            deptData.subBulletSections = deptData.subBulletSections.filter((sec: any) => sec.title !== 'Estágio');
+            if (deptData.subBulletSections.length !== beforeLen) {
+              reportsUpdated = true;
+            }
+          }
           if (typeof deptData.lastModified === 'string' && deptData.lastModified.startsWith('2026-07-31')) {
             (rep.departments as any)[deptKey] = this.buildEmptyDepartmentData(deptKey);
             untouchedCount++;
