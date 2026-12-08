@@ -842,6 +842,42 @@ class SupabaseService {
   }
 
   /**
+   * Synchronizes institution settings and logos to Supabase
+   */
+  public async syncInstitutionSettings(settings: InstitutionSettings): Promise<boolean> {
+    const client = this.getClient();
+    if (!client) return false;
+    try {
+      const settingsPayload = {
+        name: settings.name,
+        sub_title: settings.subTitle,
+        logo_url: settings.logoUrl || null,
+        rotary_logo_url: settings.rotaryLogoUrl || null,
+        abtrf_logo_url: settings.abtrfLogoUrl || null,
+        ong_verificada_logo_url: settings.ongVerificadaLogoUrl || null,
+        transparencia_logo_url: settings.transparenciaLogoUrl || null,
+        cover_banner_logo_url: settings.coverBannerLogoUrl || null,
+        global_two_factor_required: settings.globalTwoFactorRequired || false,
+        updated_at: new Date().toISOString(),
+      };
+
+      const { error } = await client
+        .from('institution_settings')
+        .upsert({ id: settings.id || 'institution_camp', ...settingsPayload }, { onConflict: 'id' });
+
+      if (error) {
+        await client
+          .from('institution_settings')
+          .update(settingsPayload)
+          .eq('id', settings.id || 'institution_camp');
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Synchronizes a single department's activities and metrics in real time
    */
   public async syncDepartmentUpdate(
@@ -1002,16 +1038,17 @@ class SupabaseService {
         .single();
 
       if (!setErr && setRemote) {
+        const currentLocal = sqlDb.getInstitutionSettings();
         sqlDb.updateInstitutionSettingsDirect({
-          name: setRemote.name,
-          subTitle: setRemote.sub_title,
-          logoUrl: setRemote.logo_url || '',
-          rotaryLogoUrl: setRemote.rotary_logo_url || '',
-          abtrfLogoUrl: setRemote.abtrf_logo_url || '',
-          ongVerificadaLogoUrl: setRemote.ong_verificada_logo_url || '',
-          transparenciaLogoUrl: setRemote.transparencia_logo_url || '',
-          coverBannerLogoUrl: setRemote.cover_banner_logo_url || '',
-          globalTwoFactorRequired: setRemote.global_two_factor_required || false,
+          name: setRemote.name || currentLocal.name,
+          subTitle: setRemote.sub_title || currentLocal.subTitle,
+          logoUrl: setRemote.logo_url || currentLocal.logoUrl || '',
+          rotaryLogoUrl: setRemote.rotary_logo_url || currentLocal.rotaryLogoUrl || '',
+          abtrfLogoUrl: setRemote.abtrf_logo_url || currentLocal.abtrfLogoUrl || '',
+          ongVerificadaLogoUrl: setRemote.ong_verificada_logo_url || currentLocal.ongVerificadaLogoUrl || '',
+          transparenciaLogoUrl: setRemote.transparencia_logo_url || currentLocal.transparenciaLogoUrl || '',
+          coverBannerLogoUrl: setRemote.cover_banner_logo_url || currentLocal.coverBannerLogoUrl || '',
+          globalTwoFactorRequired: setRemote.global_two_factor_required ?? currentLocal.globalTwoFactorRequired,
         });
       }
 

@@ -1347,6 +1347,13 @@ class SqlDatabaseService {
       userAgent: navigator.userAgent,
     });
 
+    // Trigger asynchronous sync to Supabase
+    import('./supabaseClient')
+      .then(({ supabaseService }) => {
+        supabaseService.syncInstitutionSettings(this.institutionSettings).catch(() => {});
+      })
+      .catch(() => {});
+
     return { ...this.institutionSettings };
   }
 
