@@ -1247,8 +1247,9 @@ export const ReportPagePreview: React.FC<Props> = ({
     <div
       id={`report-page-${pageNumber}`}
       className="bg-white rounded-xl shadow-md border border-gray-200 p-4 sm:p-6 md:p-10 max-w-4xl w-full mx-auto min-h-[700px] sm:min-h-[820px] flex flex-col justify-between select-text"
+      style={{ backgroundColor: '#ffffff', isolation: 'isolate' }}
     >
-      <div>{renderContent()}</div>
+      <div style={{ backgroundColor: '#ffffff' }}>{renderContent()}</div>
 
       {/* Page Footer Navigation / Counter */}
       <div className="mt-6 sm:mt-8 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
