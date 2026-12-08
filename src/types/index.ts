@@ -68,6 +68,7 @@ export interface User {
   email: string;
   role: 'admin' | 'coordinator' | 'staff';
   departmentId: DepartmentId;
+  departmentIds?: DepartmentId[]; // Múltiplos setores atribuídos
   departmentName: string;
   position: string;
   phone: string;

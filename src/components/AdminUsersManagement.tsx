@@ -48,6 +48,7 @@ export const AdminUsersManagement: React.FC<Props> = ({ currentUser, onRefresh }
   const [newPhone, setNewPhone] = useState('(11) 2842-2470');
   const [newPosition, setNewPosition] = useState('Coordenador(a)');
   const [newDepartment, setNewDepartment] = useState<DepartmentId>('rh');
+  const [newDepartmentIds, setNewDepartmentIds] = useState<DepartmentId[]>(['rh']);
   const [newRole, setNewRole] = useState<'admin' | 'coordinator' | 'staff'>('coordinator');
   const [newPermissions, setNewPermissions] = useState<UserPermissions>(() =>
     getDefaultPermissionsForUser('coordinator', 'rh')
@@ -79,7 +80,8 @@ export const AdminUsersManagement: React.FC<Props> = ({ currentUser, onRefresh }
       return;
     }
 
-    const deptObj = OFFICIAL_SECTORS.find((d) => d.id === newDepartment);
+    const departmentNames = newDepartmentIds.map((id) => OFFICIAL_SECTORS.find((s) => s.id === id)?.name || id).join(', ');
+    const primaryDeptId = newDepartmentIds[0] || newDepartment;
 
     await sqlDb.createUser(
       {
@@ -88,8 +90,9 @@ export const AdminUsersManagement: React.FC<Props> = ({ currentUser, onRefresh }
         password: newPassword,
         phone: newPhone.trim(),
         position: newPosition.trim(),
-        departmentId: newDepartment,
-        departmentName: deptObj?.name || 'CAMP Santo André',
+        departmentId: primaryDeptId,
+        departmentIds: newDepartmentIds,
+        departmentName: departmentNames,
         role: newRole,
         permissions: newPermissions,
         avatarUrl: `https://images.unsplash.com/photo-${1534528741775 + Math.floor(Math.random() * 50)}?w=150&auto=format&fit=crop&q=80`,
@@ -113,6 +116,7 @@ export const AdminUsersManagement: React.FC<Props> = ({ currentUser, onRefresh }
     setNewPhone('(11) 2842-2470');
     setNewPosition('Coordenador(a)');
     setNewDepartment('rh');
+    setNewDepartmentIds(['rh']);
     setNewRole('coordinator');
     setNewTwoFactorEnabled(false);
     setNewPermissions(getDefaultPermissionsForUser('coordinator', 'rh'));
@@ -602,6 +606,9 @@ export const AdminUsersManagement: React.FC<Props> = ({ currentUser, onRefresh }
                   onChange={(e) => {
                     const chosenDept = e.target.value as DepartmentId;
                     setNewDepartment(chosenDept);
+                    if (!newDepartmentIds.includes(chosenDept)) {
+                      setNewDepartmentIds([...newDepartmentIds, chosenDept]);
+                    }
                     const sec = OFFICIAL_SECTORS.find((s) => s.id === chosenDept);
                     if (sec) setNewPosition(sec.defaultPosition);
                   }}
@@ -613,6 +620,51 @@ export const AdminUsersManagement: React.FC<Props> = ({ currentUser, onRefresh }
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Múltiplos Setores Atribuídos */}
+              <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold text-gray-700 uppercase">
+                    Atribuir Múltiplos Setores / Departamentos
+                  </label>
+                  <span className="text-[10px] text-blue-700 font-bold bg-blue-100 px-2 py-0.5 rounded-full">
+                    {newDepartmentIds.length} {newDepartmentIds.length === 1 ? 'setor atribuído' : 'setores atribuídos'}
+                  </span>
+                </div>
+                <div className="border border-gray-200 rounded-lg p-2.5 bg-white max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {sortedSectors.map((sector) => {
+                    const isSelected = newDepartmentIds.includes(sector.id);
+                    return (
+                      <label
+                        key={sector.id}
+                        className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                          isSelected ? 'bg-blue-50 border-blue-300 text-blue-900 font-bold shadow-2xs' : 'bg-gray-50/60 border-gray-200 text-gray-700 hover:bg-gray-100'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => {
+                            let next = [...newDepartmentIds];
+                            if (isSelected) {
+                              if (next.length === 1) return;
+                              next = next.filter((id) => id !== sector.id);
+                            } else {
+                              next.push(sector.id);
+                            }
+                            setNewDepartmentIds(next);
+                            setNewDepartment(next[0]);
+                            const sec = OFFICIAL_SECTORS.find((s) => s.id === next[0]);
+                            if (sec) setNewPosition(sec.defaultPosition);
+                          }}
+                          className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
+                        />
+                        <span className="truncate">{sector.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

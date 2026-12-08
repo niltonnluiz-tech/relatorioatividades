@@ -24,6 +24,12 @@ export function canUserAccessDepartment(user?: User | null, deptId?: string): bo
   const targetId = normalizeDepartmentId(deptId);
   const userOwnId = normalizeDepartmentId(user.departmentId);
 
+  if (Array.isArray(user.departmentIds) && user.departmentIds.length > 0) {
+    if (user.departmentIds.some((d) => normalizeDepartmentId(d) === targetId)) {
+      return true;
+    }
+  }
+
   // Se há configuração específica para o setor
   const deptPerm = user.permissions?.departments?.[targetId];
   if (deptPerm) {
@@ -50,6 +56,12 @@ export function canUserViewDepartment(user?: User | null, deptId?: string): bool
 
   const targetId = normalizeDepartmentId(deptId);
   const userOwnId = normalizeDepartmentId(user.departmentId);
+
+  if (Array.isArray(user.departmentIds) && user.departmentIds.length > 0) {
+    if (user.departmentIds.some((d) => normalizeDepartmentId(d) === targetId)) {
+      return true;
+    }
+  }
 
   // Se há configuração explícita de visualização
   const deptPerm = user.permissions?.departments?.[targetId];

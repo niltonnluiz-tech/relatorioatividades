@@ -51,6 +51,9 @@ export const EditUserModal: React.FC<Props> = ({
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone || '');
   const [position, setPosition] = useState(user.position || '');
+  const [departmentIds, setDepartmentIds] = useState<DepartmentId[]>(
+    user.departmentIds && user.departmentIds.length > 0 ? user.departmentIds : [user.departmentId]
+  );
   const [departmentId, setDepartmentId] = useState<DepartmentId>(user.departmentId);
   const [role, setRole] = useState<'admin' | 'coordinator' | 'staff'>(user.role);
   const [active, setActive] = useState<boolean>(user.active !== false);
@@ -79,6 +82,9 @@ export const EditUserModal: React.FC<Props> = ({
 
   const handleDepartmentChange = (newDeptId: DepartmentId) => {
     setDepartmentId(newDeptId);
+    if (!departmentIds.includes(newDeptId)) {
+      setDepartmentIds([...departmentIds, newDeptId]);
+    }
     const sector = OFFICIAL_SECTORS.find((s) => s.id === newDeptId);
     if (sector && (!position || position === 'Coordenador(a)')) {
       setPosition(sector.defaultPosition);
@@ -175,8 +181,8 @@ export const EditUserModal: React.FC<Props> = ({
     setError(null);
 
     try {
-      const selectedSector = OFFICIAL_SECTORS.find((s) => s.id === departmentId);
-      const departmentName = selectedSector ? selectedSector.name : user.departmentName;
+      const departmentNames = departmentIds.map((id) => OFFICIAL_SECTORS.find((s) => s.id === id)?.name || id).join(', ');
+      const primaryDeptId = departmentIds[0] || departmentId;
 
       const updated = await sqlDb.updateUserByAdmin(
         user.id,
@@ -185,8 +191,9 @@ export const EditUserModal: React.FC<Props> = ({
           email: email.trim(),
           phone: phone.trim(),
           position: position.trim(),
-          departmentId,
-          departmentName,
+          departmentId: primaryDeptId,
+          departmentIds,
+          departmentName: departmentNames,
           role,
           active,
           twoFactorEnabled,
@@ -436,6 +443,53 @@ export const EditUserModal: React.FC<Props> = ({
                 <option value="staff">Equipe / Assistente Operacional</option>
               </select>
             </div>
+          </div>
+
+          {/* Múltiplos Setores Atribuídos */}
+          <div className="p-3.5 bg-gray-50 border border-gray-200 rounded-xl space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-bold text-gray-700 uppercase flex items-center gap-1.5">
+                <Building className="w-3.5 h-3.5 text-blue-600" />
+                Atribuir Múltiplos Setores / Departamentos ao Usuário
+              </label>
+              <span className="text-[10px] text-blue-700 font-bold bg-blue-100 px-2 py-0.5 rounded-full">
+                {departmentIds.length} {departmentIds.length === 1 ? 'setor atribuído' : 'setores atribuídos'}
+              </span>
+            </div>
+            <div className="border border-gray-200 rounded-lg p-2.5 bg-white max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {sortedSectors.map((sector) => {
+                const isSelected = departmentIds.includes(sector.id);
+                return (
+                  <label
+                    key={sector.id}
+                    className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                      isSelected ? 'bg-blue-50 border-blue-300 text-blue-900 font-bold shadow-2xs' : 'bg-gray-50/60 border-gray-200 text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => {
+                        let next = [...departmentIds];
+                        if (isSelected) {
+                          if (next.length === 1) return; // Keep at least 1
+                          next = next.filter((id) => id !== sector.id);
+                        } else {
+                          next.push(sector.id);
+                        }
+                        setDepartmentIds(next);
+                        setDepartmentId(next[0]);
+                      }}
+                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
+                    />
+                    <span className="truncate">{sector.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-gray-500">
+              O usuário terá acesso de gestão e lançamento a todos os setores marcados acima.
+            </p>
           </div>
 
           {/* Opções de Status e 2FA */}
